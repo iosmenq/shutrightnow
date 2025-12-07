@@ -1,0 +1,276 @@
+<!-- shutrightnow.html -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>shutrightnow - device control</title>
+<link rel="icon" href="/favicon.ico" type="image/x-icon">
+<link rel="shortcut icon" href="/favicon.ico">
+<style>
+  :root{
+    --bg:#f6f9fc;
+    --card:#ffffff;
+    --muted:#677489;
+    --accent1:#0b5fff;
+    --accent2:#06b6d4;
+    --danger:#e02424;
+    --glass: rgba(11,18,32,0.04);
+    font-family: Inter, "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; margin:0; background:var(--bg); color:#071428;}
+  .wrap{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:36px; }
+  .panel{ width:1080px; max-width:calc(100% - 48px); display:grid; grid-template-columns: 1fr 420px; gap:28px; align-items:start; }
+  .card{ background:var(--card); border-radius:14px; padding:22px; box-shadow: 0 10px 30px rgba(16,24,40,0.06); border:1px solid var(--glass); transition: transform .18s ease, box-shadow .18s ease; }
+  .card:hover{ transform: translateY(-6px); box-shadow: 0 20px 50px rgba(16,24,40,0.08); }
+  header{ display:flex; align-items:center; gap:16px; }
+  .logo{
+    width:56px; height:56px; border-radius:12px; background: linear-gradient(135deg,var(--accent1),var(--accent2));
+    display:flex; align-items:center; justify-content:center; color:white; font-weight:800; font-size:20px; box-shadow: 0 8px 26px rgba(11,95,255,0.12);
+    transform: rotate(-8deg);
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float { 0%{transform:translateY(0) rotate(-8deg)} 50%{transform:translateY(-6px) rotate(-6deg)} 100%{transform:translateY(0) rotate(-8deg)} }
+  h1{ margin:0; font-size:1.4rem; color:#071428; letter-spacing:0.2px; }
+  p.lead{ margin:6px 0 0 0; color:var(--muted); font-size:0.95rem }
+
+  .controls{ display:flex; gap:12px; margin-top:18px; flex-wrap:wrap;}
+  .btn{ padding:12px 18px; border-radius:12px; font-weight:700; cursor:pointer; border:none; transition: transform .12s ease, box-shadow .12s ease; min-width:150px; display:inline-flex; gap:10px; align-items:center; justify-content:center;}
+  .btn:active{ transform:translateY(2px) }
+  .btn-primary{ background: linear-gradient(90deg,var(--accent1),var(--accent2)); color:white; box-shadow: 0 12px 30px rgba(11,95,255,0.12); }
+  .btn-danger{ background: linear-gradient(90deg,var(--danger), #ff6b6b); color:white; box-shadow: 0 12px 30px rgba(224,36,36,0.08); }
+  .btn-ghost{ background: transparent; border:1px solid rgba(7,12,20,0.06); color:#071428; }
+
+  .note{ color:var(--muted); font-size:0.9rem; margin-top:12px }
+
+  .side .label{ font-weight:700; color:#071428; margin-bottom:8px; display:block }
+  input, select { width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(7,12,20,0.06); background:#fff; color:#071428; box-shadow:none; outline:none; }
+
+  .result{ white-space:pre-wrap; font-family:monospace; font-size:0.9rem; color:#0b1220; margin-top:10px; }
+
+  /* Toast */
+  .toast { position: fixed; right: 26px; bottom: 26px; background: linear-gradient(90deg,var(--accent1),var(--accent2)); color:white; padding:12px 16px; border-radius:10px; box-shadow:0 12px 30px rgba(11,95,255,0.12); display:flex; gap:10px; align-items:center; opacity:0; transform:translateY(12px); transition: all .32s cubic-bezier(.2,.9,.2,1); z-index:999; }
+  .toast.show{ opacity:1; transform:translateY(0); }
+
+  /* subtle pulse icon */
+  .pulse { width:12px; height:12px; border-radius:4px; background:rgba(255,255,255,0.85); opacity:.95; box-shadow: 0 6px 18px rgba(11,95,255,0.12); animation: ping 1.6s infinite; }
+  @keyframes ping { 0%{ transform:scale(.9); opacity:1 } 70%{ transform:scale(1.4); opacity:.3 } 100%{ transform:scale(.9); opacity:1 } }
+
+  /* confirm modal */
+  .confirm { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background: rgba(7,12,20,0.48); z-index:80; }
+  .confirm.show{ display:flex }
+  .confirm .box{ width:480px; max-width:92%; background:white; padding:18px; border-radius:12px; box-shadow:0 18px 60px rgba(7,12,20,0.16); }
+  .confirm h3{ margin:0; font-size:1.05rem }
+  .confirm p{ margin:6px 0 0 0; color:var(--muted) }
+
+  @media (max-width:980px){
+    .panel{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <!-- LEFT -->
+      <div class="card">
+        <header>
+          <div class="logo">CD</div>
+          <div>
+            <h1>Control Deck</h1>
+            <p class="lead">Local control panel — restart, shutdown, sleep your computer, or send SSH commands to jailbroken/root devices.</p>
+          </div>
+        </header>
+
+        <div style="margin-top:18px" class="controls">
+          <button class="btn btn-primary" onclick="confirmAction('restart')">🔄 Restart</button>
+          <button class="btn btn-danger" onclick="confirmAction('shutdown')">⛔ Shutdown</button>
+          <button class="btn btn-ghost" onclick="confirmAction('sleep')">🌙 Sleep</button>
+        </div>
+
+        <div class="note">Save your work before power actions. The UI will not show "fail to fetch" when the system closes the connection — you'll get a friendly toast instead.</div>
+
+        <div style="margin-top:18px" class="card small">
+          <div style="display:flex; justify-content:space-between; align-items:center">
+            <div>
+              <div style="font-weight:700">Server</div>
+              <div class="muted">Local</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-weight:700">Platform</div>
+              <div class="muted" id="platformName">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="side">
+        <div class="card">
+          <div class="label">Remote device (SSH) — jailbroken / root</div>
+          <div class="muted">Paramiko required on server: <code>pip install paramiko</code></div>
+
+          <label class="label" style="margin-top:10px">Host (IP)</label>
+          <input id="r_host" placeholder="192.168.1.100" />
+
+          <label class="label" style="margin-top:8px">User</label>
+          <input id="r_user" placeholder="root" />
+
+          <label class="label" style="margin-top:8px">Password</label>
+          <input id="r_pass" type="password" placeholder="••••••" />
+
+          <label class="label" style="margin-top:8px">Device</label>
+          <select id="r_device">
+            <option value="ios">iOS (jailbreak)</option>
+            <option value="android">Android (root)</option>
+          </select>
+
+          <label class="label" style="margin-top:8px">Action</label>
+          <select id="r_action">
+            <optgroup label="iOS">
+              <option value="respring">respring (sbreload / killall SpringBoard)</option>
+              <option value="ldrestart">ldrestart</option>
+              <option value="launchctl_userspace">launchctl reboot userspace (USE WITH CARE)</option>
+              <option value="safe_mode">enter Safe Mode (killall -SEGV SpringBoard)</option>
+              <option value="reboot">reboot</option>
+            </optgroup>
+            <optgroup label="Android">
+              <option value="reboot">reboot</option>
+              <option value="reboot_root">reboot (via su)</option>
+            </optgroup>
+          </select>
+
+          <div style="display:flex; gap:8px; margin-top:12px;">
+            <button class="btn btn-primary" style="flex:1" onclick="remoteAction()">Send</button>
+            <button class="btn btn-ghost" style="flex:1" onclick="clearRemote()">Clear</button>
+          </div>
+
+          <div id="remoteResult" class="result"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <div style="font-weight:700">Notes & Permissions</div>
+          <p class="muted" style="margin-top:6px">
+            Keep this server local. SSH keys are safer than passwords — Use risky commands (launchctl userspace / SEGV) only if you know the device state.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm modal -->
+  <div id="confirm" class="confirm">
+    <div class="box">
+      <h3 id="confirmTitle">Are you sure?</h3>
+      <p id="confirmText">This action cannot be undone. Continue?</p>
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:12px;">
+        <button class="btn btn-ghost" onclick="hideConfirm()">Cancel</button>
+        <button id="confirmOk" class="btn btn-danger">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"><div class="pulse"></div><div id="toastText">Done</div></div>
+
+<script>
+  document.getElementById('platformName').innerText = navigator.platform || "Unknown";
+
+  let pendingCmd = null;
+  function confirmAction(cmd){
+    pendingCmd = cmd;
+    if(cmd === 'shutdown'){
+      document.getElementById('confirmTitle').innerText = 'Shutdown local machine';
+      document.getElementById('confirmText').innerText = 'All applications will close. Save your work before proceeding.';
+      document.getElementById('confirmOk').innerText = 'Shutdown';
+    } else if(cmd === 'restart'){
+      document.getElementById('confirmTitle').innerText = 'Restart local machine';
+      document.getElementById('confirmText').innerText = 'The system will restart immediately.';
+      document.getElementById('confirmOk').innerText = 'Restart';
+    } else {
+      document.getElementById('confirmTitle').innerText = 'Sleep';
+      document.getElementById('confirmText').innerText = 'The system will enter sleep mode.';
+      document.getElementById('confirmOk').innerText = 'Sleep';
+    }
+    document.getElementById('confirm').classList.add('show');
+  }
+  function hideConfirm(){ pendingCmd=null; document.getElementById('confirm').classList.remove('show'); }
+
+  function showToast(msg, timeout=4200){
+    const t = document.getElementById('toast');
+    document.getElementById('toastText').innerText = msg;
+    t.classList.add('show');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(()=> t.classList.remove('show'), timeout);
+  }
+
+  document.getElementById('confirmOk').addEventListener('click', ()=>{
+    if(!pendingCmd) return hideConfirm();
+    // Send local action. IMPORTANT: if the machine will sleep/shutdown/restart, the connection may drop.
+    // Server now starts the command in background and returns quickly; we still handle network errors gracefully.
+    fetch("/action", {
+      method:"POST",
+      headers: {"Content-Type":"application/x-www-form-urlencoded"},
+      body: "command="+pendingCmd
+    }).then(r => r.json())
+      .then(d => {
+        if(d && d.ok) {
+          showToast("Command sent: " + (d.cmd || pendingCmd));
+        } else {
+          showToast("Server response: " + (d.error || JSON.stringify(d)));
+        }
+      })
+      .catch(err => {
+        // Common case: connection closed because system going to sleep/shutdown. Treat as success for power actions.
+        if(['shutdown','restart','sleep'].includes(pendingCmd)) {
+          showToast("Command sent — system may close connection (expected).");
+        } else {
+          showToast("Network error: " + err);
+        }
+      }).finally(()=> hideConfirm());
+  });
+
+  function clearRemote(){
+    document.getElementById('r_host').value = "";
+    document.getElementById('r_user').value = "";
+    document.getElementById('r_pass').value = "";
+    document.getElementById('remoteResult').innerText = "";
+  }
+
+  function remoteAction(){
+    let host = document.getElementById('r_host').value.trim();
+    let user = document.getElementById('r_user').value.trim();
+    let password = document.getElementById('r_pass').value;
+    let device = document.getElementById('r_device').value;
+    let action = document.getElementById('r_action').value;
+
+    if(!host || !user || !password){ showToast("Host, user and password required.", 3000); return; }
+
+    document.getElementById('remoteResult').innerText = "Sending...";
+
+    let body = new URLSearchParams();
+    body.append("host", host);
+    body.append("user", user);
+    body.append("password", password);
+    body.append("device", device);
+    body.append("action", action);
+
+    fetch("/remote_action", {
+      method:"POST",
+      headers: {"Content-Type":"application/x-www-form-urlencoded"},
+      body: body.toString()
+    }).then(r=>r.json())
+      .then(d=>{
+        document.getElementById('remoteResult').innerText = JSON.stringify(d, null, 2);
+        if(d.ok) showToast("Remote executed: " + (d.cmd || action));
+        else showToast("Remote error: " + (d.error || "unknown"));
+      })
+      .catch(e=>{
+        document.getElementById('remoteResult').innerText = "Error: "+e;
+        showToast("Network error: " + e, 4000);
+      });
+  }
+</script>
+</body>
+</html>
+<!-- Coded By iosmen (c) 2025 -->
